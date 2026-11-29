@@ -73,6 +73,7 @@ Then:
 4. Report only what is actually in the files. Quote verbatim. If you are unsure whether something is a violation, include it with `Confidence: low` rather than dropping it or overstating it.
 5. Do not report a practice as violated when it does not apply to this feature (for example E2.5 when no sensitive data is handled). List those under "Not applicable".
 6. Absent files (for example no `plan.md` yet) are reported once under "Missing artifacts", not repeated as many separate violations.
+7. `[NEEDS CLARIFICATION: ...]` markers are how Spec Kit tracks open decisions, and `/speckit-clarify` is their resolution path. Do not report them as untracked open items (P2.5) or ask for a separate list of open questions. The open decision itself may still be reported where it applies (for example, a requirement with no value yet).
 
 ## Step 4: Write the report
 
@@ -164,6 +165,7 @@ For each selected violation, make the **smallest change** to `spec.md` that reso
 - **Keep the Spec Kit template.** Do not remove or reorder mandatory sections.
 - **Keep behavior, not mechanism.** When moving implementation detail out of the spec (C1), restate the requirement as an observable property, and add a `[NEEDS CLARIFICATION]` or a note that the mechanism belongs in the plan. Do not create `plan.md`.
 - **Do not add new scope.** Only resolve the selected violations.
+- **Do not repeat markers.** Do not add an "Open Questions" list or table that copies `[NEEDS CLARIFICATION]` markers already in the spec.
 - **Missing content** (for example missing failure behavior): add the requirement or scenario if its behavior is clear from the spec; otherwise add a `[NEEDS CLARIFICATION]` stating the open question.
 
 ### 6.4 Show what changed
