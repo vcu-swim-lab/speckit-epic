@@ -48,8 +48,10 @@ def feature_number(folder):
 
 
 def feature_dir_name(folder):
-    """ambiguous-response-time -> 001-ambiguous-response-time"""
-    return f"{feature_number(folder)}-{folder}"
+    """The spec's own branch name, for example `001-user-sign-in`, so the folder matches the spec."""
+    spec = (FIXTURES / folder / "spec.md").read_text(encoding="utf-8")
+    branch = re.search(r"\*\*Feature Branch\*\*:\s*`([^`]+)`", spec)
+    return branch.group(1) if branch else f"{feature_number(folder)}-{folder}"
 
 
 # ---------- options, markers, run records, cleanup ----------

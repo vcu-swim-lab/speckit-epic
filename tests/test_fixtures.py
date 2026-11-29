@@ -46,6 +46,15 @@ def test_folder_layout(case_dir):
 
 
 @pytest.mark.parametrize("case_dir", CASE_DIRS, ids=lambda p: p.name)
+def test_branch_number_matches_case_id(case_dir):
+    """The agent tests put the spec in specs/<branch>/ and select it by number, so T01 needs 001-..."""
+    spec = (case_dir / "spec.md").read_text(encoding="utf-8")
+    branch = re.search(r"\*\*Feature Branch\*\*:\s*`(\d{3})-[a-z0-9-]+`", spec)
+    assert branch, "spec.md needs a **Feature Branch**: `NNN-name` line"
+    assert branch.group(1) == "0" + load(case_dir)["case_id"][1:], "branch number must match case_id"
+
+
+@pytest.mark.parametrize("case_dir", CASE_DIRS, ids=lambda p: p.name)
 def test_expected_json_schema(case_dir):
     expected = load(case_dir)
     assert re.fullmatch(r"T\d{2}", expected["case_id"])

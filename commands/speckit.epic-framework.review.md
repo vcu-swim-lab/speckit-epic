@@ -132,6 +132,8 @@ Tell the user:
 - The number of violations per category (E, P, I, C)
 - The three violations most likely to make an implementing agent guess, by V-number
 
+When naming a dimension or practice in this message, use the exact ID and name from the report (for example `E1 Unambiguous`, `P2.5 Specification Completeness Management`). Do not rename or regroup them.
+
 Then decide whether to revise:
 
 - **If `--revise` was given**: do not ask. Go to Step 6 with the selection given after `--revise` (`high-only`, a list of V-numbers, or all violations if nothing follows).
