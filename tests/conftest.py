@@ -154,7 +154,9 @@ def run_cli(cmd, cwd):
 def extension_copy(tmp_path_factory):
     """A copy of this checkout without git and cache folders."""
     dest = tmp_path_factory.mktemp("ext") / "speckit-epic"
-    shutil.copytree(ROOT, dest, ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"))
+    # copy_function=shutil.copy gives the files today's date; with old dates Windows temp cleanup can delete them mid-run
+    shutil.copytree(ROOT, dest, copy_function=shutil.copy,
+                    ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", "results"))
     return dest
 
 
