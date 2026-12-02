@@ -26,7 +26,7 @@ EPIC groups 40 practices into 10 quality dimensions and 4 categories:
 From inside your Spec Kit project:
 
 ```
-specify extension add --from https://github.com/vcu-swim-lab/speckit-epic/archive/refs/heads/main.zip
+specify extension add --from https://github.com/vcu-swim-lab/speckit-epic/archive/refs/tags/v1.0.0.zip
 ```
 
 Spec Kit asks you to confirm installing from a URL. Answer `y`.
@@ -34,15 +34,15 @@ Spec Kit asks you to confirm installing from a URL. Answer `y`.
 Or, in a new project:
 
 ```
-specify init my-project --integration claude --extension https://github.com/vcu-swim-lab/speckit-epic/archive/refs/heads/main.zip --trust-extension-urls
+specify init my-project --integration claude --extension https://github.com/vcu-swim-lab/speckit-epic/archive/refs/tags/v1.0.0.zip --trust-extension-urls
 ```
 
 Restart your agent session afterwards so it picks up the new command.
 
-If the download fails (for example with an SSL certificate error), download the ZIP from GitHub in your browser (**Code → Download ZIP**), unzip it, and install from the folder:
+If the download fails (for example with an SSL certificate error), download the source ZIP from the [v1.0.0 release](https://github.com/vcu-swim-lab/speckit-epic/releases/tag/v1.0.0) in your browser, unzip it, and install from the folder:
 
 ```
-specify extension add --dev path/to/speckit-epic-main
+specify extension add --dev path/to/speckit-epic-1.0.0
 ```
 
 ## Command
