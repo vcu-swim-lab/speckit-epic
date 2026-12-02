@@ -191,13 +191,20 @@ def new_project(request, tmp_path_factory, extension, folder):
 
 def run_command(project, arguments, case=""):
     """Run /speckit-epic-framework-review <arguments> headless; record exit, output, time, cost and tokens."""
+    return run_claude(project, f"/speckit-epic-framework-review {arguments}", arguments, case)["result"]
+
+
+def run_claude(project, prompt, label, case="", resume=None):
+    """Run one headless Claude Code call (optionally continuing a session); returns its JSON output."""
     require("claude")
-    prompt = f"/speckit-epic-framework-review {arguments}"
+    arguments = label
+    cmd = ["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", ALLOWED_TOOLS,
+           "--output-format", "json"]
+    if resume:
+        cmd += ["--resume", resume]
     start = time.time()
     result = subprocess.run(
-        ["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", ALLOWED_TOOLS,
-         "--output-format", "json"],
-        cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cmd, cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace",
         timeout=AGENT_TIMEOUT_SECONDS,
     )
     seconds = round(time.time() - start)
@@ -216,7 +223,36 @@ def run_command(project, arguments, case=""):
         "output_tokens": usage.get("output_tokens", 0),
     })
     assert result.returncode == 0, f"claude exited with {result.returncode}:\n{result.stderr[-2000:]}"
-    return data.get("result", result.stdout)
+    data.setdefault("result", result.stdout)
+    return data
+
+
+# ---------- dated report and log files ----------
+
+REPORT_NAME = re.compile(r"^epic-review-\d{4}-\d{2}-\d{2}-\d{2}\.md$")
+LOG_NAME = re.compile(r"^epic-revise-log-\d{4}-\d{2}-\d{2}-\d{2}\.md$")
+
+
+def dated_files(feature, pattern):
+    """Matching files in name order, which is also date-and-number order."""
+    return sorted(p for p in feature.iterdir() if pattern.match(p.name))
+
+
+def latest_report(feature):
+    files = dated_files(feature, REPORT_NAME)
+    assert files, f"no epic-review-<date>-<NN>.md in {feature}"
+    return files[-1]
+
+
+def latest_log(feature):
+    files = dated_files(feature, LOG_NAME)
+    assert files, f"no epic-revise-log-<date>-<NN>.md in {feature}"
+    return files[-1]
+
+
+def stamp(path):
+    """epic-review-2026-12-02-01.md -> 2026-12-02-01"""
+    return re.search(r"(\d{4}-\d{2}-\d{2}-\d{2})\.md$", path.name).group(1)
 
 
 def file_hashes(folder):
@@ -224,7 +260,7 @@ def file_hashes(folder):
             for p in folder.rglob("*") if p.is_file()}
 
 
-# ---------- reading epic-review.md ----------
+# ---------- reading an epic-review report ----------
 
 def normalize(text):
     text = re.sub(r"[*#`>\"“”]", " ", text.lower())
@@ -232,7 +268,7 @@ def normalize(text):
 
 
 def parse_review(text):
-    """Split epic-review.md into violations: id, dimension, location, quote, why, confidence."""
+    """Split an epic-review report into violations: id, dimension, location, quote, why, confidence."""
     violations = []
     for block in re.split(r"\n(?=\*\*V-\d+\*\*)", text):
         head = re.match(r"\*\*(V-\d+)\*\*:\s*([A-Z]\d)", block)

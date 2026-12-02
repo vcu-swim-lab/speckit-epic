@@ -4,7 +4,7 @@ description: "Report the parts of the current feature's spec, plan, and tasks th
 
 # EPIC Review
 
-Check the current feature's Spec Kit artifacts against the EPIC framework and write a report of the parts that **violate** EPIC practices. The report itself never proposes fixes. After the report, the command asks whether to apply fixes to `spec.md`, and only changes `spec.md` if the user says yes or passed `--revise`.
+Check the current feature's Spec Kit artifacts against the EPIC framework and write a report of the parts that **violate** EPIC practices. By default the report lists only the high-confidence violations; `--all-findings` lists every violation. The report itself never proposes fixes. After the report, the command asks whether to apply fixes to `spec.md`, and only changes `spec.md` if the user says yes or passed `--revise`.
 
 ## User Input
 
@@ -19,6 +19,7 @@ The input is optional. It may contain:
   - a feature directory, for example `specs/002-contact-form`.
   - a feature number, for example `002`: the directory under `specs/` whose name starts with `002-`.
   - `--all`: every feature under `specs/` (see "Reviewing all features" below).
+- `--all-findings`: list every violation (high, medium and low confidence). Without it, the report lists only the high-confidence violations and gives the counts of the others. Do not confuse it with `--all`, which selects every feature.
 - `--score`: also include the 0–3 dimension scores. Without it, the report lists violations only.
 - `--revise`: after writing the report, apply the fixes without asking (the same as answering "yes"). It can be followed by `high-only` or a list of V-numbers (for example `--revise high-only` or `--revise V-001 V-004`) to limit which violations are applied. With `--all`, only `--revise` or `--revise high-only` is allowed, because V-numbers differ per feature.
 
@@ -70,14 +71,19 @@ Then:
    - **Location**: the file and the most specific anchor available (requirement ID such as `FR-015`, success criterion `SC-006`, user story `US2`, section heading, or line)
    - **Quote**: the exact text from the artifact. For something missing, write `(missing)` and name where it was expected.
    - **Why**: one or two sentences on how it violates the practice, and what an implementing agent would have to guess.
-4. Report only what is actually in the files. Quote verbatim. If you are unsure whether something is a violation, include it with `Confidence: low` rather than dropping it or overstating it.
+4. Report only what is actually in the files. Quote verbatim. If you are unsure whether something is a violation, include it with `Confidence: low` rather than dropping it or overstating it. Review every dimension fully even when only high-confidence violations will be listed: the counts and the scores need the whole review.
 5. Do not report a practice as violated when it does not apply to this feature (for example E2.5 when no sensitive data is handled). List those under "Not applicable".
 6. Absent files (for example no `plan.md` yet) are reported once under "Missing artifacts", not repeated as many separate violations.
 7. `[NEEDS CLARIFICATION: ...]` markers are how Spec Kit tracks open decisions, and `/speckit-clarify` is their resolution path. Do not report them as untracked open items (P2.5) or ask for a separate list of open questions. The open decision itself may still be reported where it applies (for example, a requirement with no value yet).
 
 ## Step 4: Write the report
 
-Write to `FEATURE_DIR/epic-review.md`, replacing any previous EPIC review there. Use this structure:
+Write the report to a **new** file. Never overwrite or delete an earlier review:
+
+- The file name is `epic-review-<YYYY-MM-DD>-<NN>.md`, using today's date and the next unused two-digit number for that date in `FEATURE_DIR` (for example `epic-review-2026-12-02-01.md`, then `epic-review-2026-12-02-02.md`). This name is the report's **stamp**; Step 6 uses it.
+- In this command, `REPORT` means this new file. The newest `epic-review-*.md` in `FEATURE_DIR` is the current review.
+
+Use this structure:
 
 ```markdown
 # EPIC review: <feature name>
@@ -85,7 +91,8 @@ Write to `FEATURE_DIR/epic-review.md`, replacing any previous EPIC review there.
 **Date:** <YYYY-MM-DD>
 **Artifacts reviewed:** <files>
 **Missing artifacts:** <files, or "none">
-**Violations found:** <n> (E <n> | P <n> | I <n> | C <n>)
+**Violations found:** <n> (E <n> | P <n> | I <n> | C <n>), of which <n> high confidence
+**Listed:** high confidence only. Run again with `--all-findings` to list all <n>. | all violations
 
 ## Violations
 
@@ -97,7 +104,7 @@ Write to `FEATURE_DIR/epic-review.md`, replacing any previous EPIC review there.
 - Why: <how it violates the practice>
 - Confidence: high | medium | low
 
-<Repeat for each violation, numbered V-001, V-002, ... in dimension order E1, E2, E3, P1, P2, I1, I2, I3, C1, C2. Omit a dimension heading if it has no violations.>
+<Repeat for each listed violation, numbered V-001, V-002, ... in dimension order E1, E2, E3, P1, P2, I1, I2, I3, C1, C2. Without --all-findings, list only `Confidence: high` violations; the header still counts all of them. Omit a dimension heading if it has no listed violations.>
 
 ## Missing artifacts
 
@@ -117,7 +124,7 @@ If `--score` was given, add a `## Scores` table after the header with each dimen
 
 Report rules:
 
-- While reviewing and writing the report, **never modify** `spec.md`, `plan.md`, `tasks.md`, or any other artifact. The only file Steps 1–4 write is `FEATURE_DIR/epic-review.md`.
+- While reviewing and writing the report, **never modify** `spec.md`, `plan.md`, `tasks.md`, earlier reviews, or any other artifact. The only file Steps 1–4 write is the new `REPORT`.
 - **The report never proposes fixes**: no "Recommended revisions", no rewritten requirements, no suggested wording.
 - **Never quote text that is not in the artifacts.**
 - Phrase findings about the artifacts, not about the people who wrote them.
@@ -128,15 +135,16 @@ Report rules:
 
 Tell the user:
 
-- The path to `epic-review.md`
-- The number of violations per category (E, P, I, C)
-- The three violations most likely to make an implementing agent guess, by V-number
+- The path to `REPORT`
+- The number of violations per category (E, P, I, C), and how many are high confidence
+- Without `--all-findings`: that only the high-confidence violations are listed, how many medium and low ones were left out, and that `--all-findings` lists them
+- The three listed violations most likely to make an implementing agent guess, by V-number
 
 When naming a dimension or practice in this message, use the exact ID and name from the report (for example `E1 Unambiguous`, `P2.5 Specification Completeness Management`). Do not rename or regroup them.
 
 Then decide whether to revise:
 
-- **If `--revise` was given**: do not ask. Go to Step 6 with the selection given after `--revise` (`high-only`, a list of V-numbers, or all violations if nothing follows).
+- **If `--revise` was given**: do not ask. Go to Step 6 with the selection given after `--revise` (`high-only`, a list of V-numbers, or all listed violations if nothing follows).
 - **Otherwise, ask:**
 
   > Want me to apply these fixes to spec.md? (yes / no / list of V-numbers / high-only)
@@ -151,13 +159,19 @@ Run Step 6 in the main session, not a sub-agent, so the user sees the diff.
 
 ### 6.1 Select the violations
 
-Apply the selection from Step 5: specific V-numbers, `high-only` (only violations marked `Confidence: high`), or all. Only violations whose **Location** is in `spec.md` can be applied. Violations located in other files (checklists, constitution, missing plan or tasks) are skipped and listed as skipped.
+Apply the selection from Step 5: specific V-numbers, `high-only` (only violations marked `Confidence: high`), or all violations listed in `REPORT`. Without `--all-findings`, the listed violations are already the high-confidence ones. Only violations whose **Location** is in `spec.md` can be applied. Violations located in other files (checklists, constitution, missing plan or tasks) are skipped and listed as skipped.
 
-### 6.2 Back up the current spec
+### 6.2 Check that the review is still current
+
+Fixes must come from a review of the spec as it is **now**. Before changing anything, re-read `FEATURE_DIR/spec.md` and check that it has not changed since `REPORT` was written: every selected violation located in `spec.md` must still have its quote in `spec.md` exactly as written in `REPORT` (except quotes marked `(missing)`).
+
+If any quote is no longer there, the spec changed after the review (for example, the user edited it before answering "yes"). Do **not** apply anything. Tell the user that `REPORT` is out of date and that they should run this command again to review the current spec. Stop.
+
+### 6.3 Back up the current spec
 
 Before changing anything, copy `FEATURE_DIR/spec.md` to `FEATURE_DIR/spec.before-epic-revise.md`, replacing any older backup. This is the "before" version for the diff and lets the user undo the revision.
 
-### 6.3 Revise
+### 6.4 Revise
 
 For each selected violation, make the **smallest change** to `spec.md` that resolves it, following these rules:
 
@@ -170,45 +184,45 @@ For each selected violation, make the **smallest change** to `spec.md` that reso
 - **Do not repeat markers.** Do not add an "Open Questions" list or table that copies `[NEEDS CLARIFICATION]` markers already in the spec.
 - **Missing content** (for example missing failure behavior): add the requirement or scenario if its behavior is clear from the spec; otherwise add a `[NEEDS CLARIFICATION]` stating the open question.
 
-### 6.4 Show what changed
+### 6.5 Show what changed
 
 1. Show a diff between `spec.before-epic-revise.md` and the new `spec.md`. If `git` is available, `git diff --no-index -- <before> <after>` works even outside a repository. Otherwise show the changed passages as before/after pairs.
-2. Write a change log to `FEATURE_DIR/epic-revise-log.md`:
+2. Write a change log to a new file, `FEATURE_DIR/epic-revise-log-<stamp>.md`, using the same stamp as `REPORT` (for example `epic-revise-log-2026-12-02-01.md` for `epic-review-2026-12-02-01.md`). Never overwrite an earlier log. Copy each violation's practice and a short description of the problem into the log, so the log stays readable even when later reviews number their findings differently:
 
 ```markdown
 # EPIC revise log: <feature name>
 
 **Date:** <YYYY-MM-DD>
-**Review used:** epic-review.md
+**Review used:** epic-review-<stamp>.md
 **Backup of previous spec:** spec.before-epic-revise.md
 
 ## Applied
 
-| Violation | Practice | Location | Change |
-|---|---|---|---|
-| V-001 | E1.2 | FR-015 | Moved "10 attempts per 15 minutes" from SC-006 into FR-015 |
+| Violation | Practice | Location | Problem | Change |
+|---|---|---|---|---|
+| V-001 | E1.2 | FR-015 | No lockout threshold | Moved "10 attempts per 15 minutes" from SC-006 into FR-015 |
 
 ## Needs a decision
 
-| Violation | Marker added | Question |
-|---|---|---|
-| V-002 | FR-012 | Reset link validity window? |
+| Violation | Practice | Location | Problem | Question |
+|---|---|---|---|---|
+| V-002 | E1.2 | FR-012 | No validity window for reset links | Reset link validity window? |
 
 ## Skipped
 
-| Violation | Reason |
-|---|---|
-| V-060 | Located in checklists/requirements.md, not spec.md |
+| Violation | Practice | Location | Reason |
+|---|---|---|---|
+| V-006 | C2.2 | tasks.md | Located in tasks.md, not spec.md |
 ```
 
-### 6.5 Revise rules
+### 6.6 Revise rules
 
-- The only files Step 6 writes are `spec.md`, `spec.before-epic-revise.md`, and `epic-revise-log.md`.
-- Never modify code, `plan.md`, `tasks.md`, checklists, the constitution, or `epic-review.md`.
+- The only files Step 6 writes are `spec.md`, `spec.before-epic-revise.md`, and the new `epic-revise-log-<stamp>.md`.
+- Never modify code, `plan.md`, `tasks.md`, checklists, the constitution, or any `epic-review-*.md` or earlier `epic-revise-log-*.md`.
 - Never invent values. Use `[NEEDS CLARIFICATION]`.
 - Never renumber existing IDs.
 
-### 6.6 Tell the user
+### 6.7 Tell the user
 
 - How many violations were applied, how many need a decision, and how many were skipped.
 - The path to the change log and the backup.
@@ -221,15 +235,15 @@ Use this section only when the user gave `--all`.
 
 1. **Find the features.** List every directory directly under `specs/` that contains a `spec.md`, in name order. If there are none, tell the user and stop. Directories without a `spec.md` are listed as skipped.
 2. **Check the options.** If `--revise` is followed by V-numbers, tell the user that V-numbers cannot be used with `--all` (they differ per feature) and stop. `--revise` and `--revise high-only` are allowed.
-3. **Review each feature.** For each feature directory, set `FEATURE_DIR` to it and run Steps 2–4 exactly as for a single feature, writing that feature's own `epic-review.md`. Use a separate, fresh sub-agent for each feature when your agent supports it, so one review cannot influence another. Respect `--score` if given.
+3. **Review each feature.** For each feature directory, set `FEATURE_DIR` to it and run Steps 2–4 exactly as for a single feature, writing that feature's own new `epic-review-<stamp>.md`. Use a separate, fresh sub-agent for each feature when your agent supports it, so one review cannot influence another. Respect `--score` and `--all-findings` if given.
 4. **Do not ask.** With `--all`, never ask "Want me to apply these fixes?".
    - **Without `--revise`:** do not change any spec. Stop after the summary.
-   - **With `--revise`:** for each feature, run Step 6 with that feature's review and selection (all, or `high-only`), in the main session, one feature at a time. Each feature gets its own `spec.before-epic-revise.md` and `epic-revise-log.md` in its own directory. Step 6 rules apply to each feature separately: never change a feature's files because of another feature's review.
+   - **With `--revise`:** for each feature, run Step 6 with that feature's review and selection (all listed violations, or `high-only`), in the main session, one feature at a time. Each feature gets its own `spec.before-epic-revise.md` and `epic-revise-log-<stamp>.md` in its own directory. Step 6 rules apply to each feature separately: never change a feature's files because of another feature's review.
 5. **Summarize.** Show one table at the end:
 
    | Feature | Violations (E / P / I / C) | High confidence | Applied | Needs a decision | Skipped |
    |---|---|---|---|---|---|
    | 001-user-login | 26 (13 / 7 / 5 / 1) | 6 | 5 | 10 | 21 |
 
-   Leave the Applied, Needs a decision and Skipped columns out when `--revise` was not given. Then list the path to each `epic-review.md` (and each `epic-revise-log.md` if fixes were applied).
+   Leave the Applied, Needs a decision and Skipped columns out when `--revise` was not given. Then list the path to each new review (and each new revise log if fixes were applied).
 6. **Next steps.** Without `--revise`: suggest fixing one feature at a time, for example `/speckit-epic-framework-review 002 --revise`. With `--revise`: say how to undo per feature (copy that feature's `spec.before-epic-revise.md` back over its `spec.md`), and suggest answering the `[NEEDS CLARIFICATION]` markers with `/speckit-clarify`, one feature at a time.

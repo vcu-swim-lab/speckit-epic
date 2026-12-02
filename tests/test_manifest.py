@@ -64,9 +64,13 @@ def test_command_file_has_frontmatter_description(review_command):
         "--revise",
         "high-only",
         "--all",
-        "epic-review.md",
+        "--all-findings",
+        "epic-review-<YYYY-MM-DD>-<NN>.md",
+        "epic-revise-log-<stamp>.md",
+        "Never overwrite or delete an earlier review",
+        "Never overwrite an earlier log",
+        "Check that the review is still current",
         "spec.before-epic-revise.md",
-        "epic-revise-log.md",
         "[NEEDS CLARIFICATION",
         "Never invent values",
         "Never renumber",
@@ -98,6 +102,7 @@ def test_extensionignore_keeps_dev_files_out_of_installs():
 
 def test_readme_documents_current_options():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for text in ("/speckit-epic-framework-review", "--revise", "--all", "--score"):
+    for text in ("/speckit-epic-framework-review", "--revise", "--all", "--all-findings", "--score",
+                 "epic-review-<date>-<NN>.md", "epic-revise-log-<date>-<NN>.md"):
         assert text in readme
     assert "/speckit-epic-framework-revise" not in readme, "README still mentions the removed revise command"

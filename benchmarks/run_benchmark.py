@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 from conftest import (CASES, FIXTURES, feature_dir_name, feature_number, init_project,  # noqa: E402
-                      parse_review, run_command, tool_versions, AGENT_RUNS)
+                      latest_report, parse_review, run_command, tool_versions, AGENT_RUNS)
 
 RESULTS = ROOT / "benchmarks" / "results"
 PRACTICES = ROOT / "references" / "practices.md"
@@ -49,7 +49,9 @@ def grade(case_dir, violations):
     """One grader call per fixture; returns {V-id: {verdict, reason}} for the given findings."""
     if not violations:
         return {}
-    files = [p for p in sorted(case_dir.glob("*.md")) if p.name not in ("epic-review.md", "audit-results.md")]
+    # the artifacts under review only: no reports, logs or audit notes
+    files = [p for p in sorted(case_dir.glob("*.md"))
+             if not p.name.startswith(("epic-review", "epic-revise-log")) and p.name != "audit-results.md"]
     constitution = case_dir / ".specify" / "memory" / "constitution.md"
     if constitution.is_file():  # the review may cite it, so the grader must see it too
         files.append(constitution)
@@ -88,10 +90,13 @@ def main(selected):
         feature.mkdir(parents=True)
         for md in (FIXTURES / folder).glob("*.md"):
             shutil.copy2(md, feature / md.name)
-        run_command(project, feature_number(folder), case=case_id)
+        # --all-findings: recall needs every finding, not only the high-confidence ones
+        run_command(project, f"{feature_number(folder)} --all-findings", case=case_id)
 
         case_dir = run_dir / case_id
         shutil.copytree(feature, case_dir)
+        # the review writes a dated report; keep a fixed name so score.py can read it
+        shutil.copy2(latest_report(feature), case_dir / "epic-review.md")
         shutil.copy2(project / "agent-output.json", case_dir / "agent-output.json")
         constitution = project / ".specify" / "memory" / "constitution.md"
         if constitution.is_file():

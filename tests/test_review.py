@@ -1,14 +1,17 @@
 """Runs the review (no --revise) on each fixture and checks it.
 
 Calls Claude Code: runs only with --run-agent. One agent run per fixture.
+The per-fixture runs use --all-findings, so planted problems are found even when the reviewer
+marks them medium or low confidence. test_default_lists_only_high_confidence checks the default.
 """
 
 import re
 
 import pytest
 
-from conftest import (CASE_FOLDERS, CASE_IDS, FIXTURES, as_list, file_hashes, feature_number, load_expected,
-                      matches_finding, new_project, normalize, parse_review, quoted_parts, run_command)
+from conftest import (CASE_FOLDERS, CASE_IDS, FIXTURES, REPORT_NAME, as_list, dated_files, file_hashes,
+                      feature_number, latest_report, load_expected, matches_finding, new_project, normalize,
+                      parse_review, quoted_parts, run_command)
 
 pytestmark = pytest.mark.agent
 
@@ -22,11 +25,11 @@ def review_run(request, tmp_path_factory, extension_copy):
     if folder not in _runs:
         project, feature = new_project(request, tmp_path_factory, extension_copy, folder)
         before = file_hashes(feature)
-        run_command(project, feature_number(folder), case=request.node.callspec.id)
-        report = feature / "epic-review.md"
+        run_command(project, f"{feature_number(folder)} --all-findings", case=request.node.callspec.id)
+        reports = dated_files(feature, REPORT_NAME)
         _runs[folder] = {
-            "feature": feature, "before": before, "after": file_hashes(feature),
-            "violations": parse_review(report.read_text(encoding="utf-8")) if report.is_file() else [],
+            "feature": feature, "before": before, "after": file_hashes(feature), "reports": reports,
+            "violations": parse_review(reports[-1].read_text(encoding="utf-8")) if reports else [],
         }
     return folder, _runs[folder]
 
@@ -39,14 +42,15 @@ def parametrize_cases(test):
 
 @parametrize_cases
 def test_review_writes_report_and_changes_nothing(review_run):
-    """T08: review creates a nonempty epic-review.md and leaves spec.md byte-for-byte unchanged."""
+    """T08: review writes one new dated report and leaves every other file byte-for-byte unchanged."""
     _, run = review_run
-    report = run["feature"] / "epic-review.md"
-    assert report.is_file() and report.stat().st_size > 0, "epic-review.md was not written"
+    assert len(run["reports"]) == 1, f"expected one epic-review-<date>-<NN>.md, found {run['reports']}"
+    report = run["reports"][0]
+    assert report.stat().st_size > 0, f"{report.name} is empty"
     for path, digest in run["before"].items():
         assert run["after"].get(path) == digest, f"review changed {path}"
     new_files = set(run["after"]) - set(run["before"])
-    assert new_files == {"epic-review.md"}, f"unexpected new files: {new_files - {'epic-review.md'}}"
+    assert new_files == {report.name}, f"unexpected new files: {new_files - {report.name}}"
 
 
 @parametrize_cases
@@ -88,3 +92,18 @@ def test_clean_specification_has_no_unsupported_findings(review_run):
         pytest.skip("not a clean specification")
     high = [f"{v['id']} {v['dimension']} {v['location']}" for v in run["violations"] if v["confidence"] == "high"]
     assert not high, "high-confidence findings on a clean specification:\n  " + "\n  ".join(high)
+
+
+# ---------- default mode: high-confidence findings only ----------
+
+def test_default_lists_only_high_confidence(request, tmp_path_factory, extension_copy):
+    """Without --all-findings, the report lists only high-confidence violations and counts the rest."""
+    folder = next(f for cid, f in zip(CASE_IDS, CASE_FOLDERS) if cid == "T01")
+    project, feature = new_project(request, tmp_path_factory, extension_copy, folder)
+    run_command(project, feature_number(folder), case="T01")
+    text = latest_report(feature).read_text(encoding="utf-8")
+    listed = parse_review(text)
+    assert listed, "no violations listed"
+    not_high = [f"{v['id']} ({v['confidence']})" for v in listed if v["confidence"] != "high"]
+    assert not not_high, f"default report lists non-high violations: {not_high}"
+    assert "--all-findings" in text, "report should say how to list all findings"

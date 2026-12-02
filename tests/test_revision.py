@@ -8,12 +8,17 @@ import re
 
 import pytest
 
-from conftest import (CASE_FOLDERS, CASE_IDS, FIXTURES, file_hashes, feature_number, load_expected,
-                      new_project, parse_review, run_command)
+from conftest import (CASE_FOLDERS, CASE_IDS, FIXTURES, LOG_NAME, REPORT_NAME, file_hashes, feature_number,
+                      latest_log, latest_report, load_expected, new_project, parse_review, run_claude,
+                      run_command, stamp)
 
 pytestmark = pytest.mark.agent
 
-NEW_FILES = {"epic-review.md", "spec.before-epic-revise.md", "epic-revise-log.md"}
+BACKUP = "spec.before-epic-revise.md"
+
+
+def is_expected_new_file(name):
+    return name == BACKUP or REPORT_NAME.match(name) or LOG_NAME.match(name)
 QUANTITY = re.compile(
     r"\b\d+(?:\.\d+)?\s*(?:%|percent|ms|milliseconds?|seconds?|secs?|minutes?|mins?|hours?|days?|weeks?|"
     r"months?|years?|attempts?|times|tries|characters?|chars?|KB|MB|GB|requests?|items?)\b",
@@ -85,9 +90,9 @@ def parametrize_cases(test):
 def test_backup_and_log_are_created(revise_run):
     """T10: a revision log exists; if spec.md changed, the backup equals the original pre-revision spec."""
     folder, run = revise_run
-    backup = run["feature"] / "spec.before-epic-revise.md"
-    log = run["feature"] / "epic-revise-log.md"
-    assert log.is_file() and log.stat().st_size > 0, "no revision log"
+    backup = run["feature"] / BACKUP
+    log = latest_log(run["feature"])
+    assert log.stat().st_size > 0, "the revision log is empty"
     if run["after"]["spec.md"] == run["before"]["spec.md"]:
         return  # nothing was applied, so there is nothing to back up
     assert backup.is_file(), "spec.md changed but there is no backup"
@@ -96,13 +101,22 @@ def test_backup_and_log_are_created(revise_run):
 
 @parametrize_cases
 def test_only_spec_md_changes(revise_run):
-    """T10: plan.md, tasks.md and other files stay unchanged; only the three expected files are new."""
+    """T10: plan.md, tasks.md and other files stay unchanged; only a backup, a dated report and a dated log are new."""
     _, run = revise_run
     for path, digest in run["before"].items():
         if path != "spec.md":
             assert run["after"].get(path) == digest, f"revision changed {path}"
-    new_files = set(run["after"]) - set(run["before"])
-    assert new_files <= NEW_FILES, f"unexpected new files: {new_files - NEW_FILES}"
+    unexpected = [n for n in set(run["after"]) - set(run["before"]) if not is_expected_new_file(n)]
+    assert not unexpected, f"unexpected new files: {unexpected}"
+
+
+@parametrize_cases
+def test_log_matches_its_report(revise_run):
+    """The dated log has the same date and number as the dated report it used, and names it."""
+    _, run = revise_run
+    report, log = latest_report(run["feature"]), latest_log(run["feature"])
+    assert stamp(log) == stamp(report), f"{log.name} does not match {report.name}"
+    assert report.name in read(log), f"{log.name} does not name {report.name}"
 
 
 @parametrize_cases
@@ -135,9 +149,9 @@ def test_unresolved_decisions_are_marked(revise_run):
 def test_high_only_applies_only_high_confidence(revise_run):
     """`--revise high-only` addresses only violations marked Confidence: high."""
     _, run = revise_run
-    violations = parse_review(read(run["feature"] / "epic-review.md"))
+    violations = parse_review(read(latest_report(run["feature"])))
     high = {v["id"] for v in violations if v["confidence"] == "high"}
-    applied = applied_violations(read(run["feature"] / "epic-revise-log.md"))
+    applied = applied_violations(read(latest_log(run["feature"])))
     assert applied <= high, f"applied but not high confidence: {sorted(applied - high)}"
 
 
@@ -152,9 +166,9 @@ def test_selective_revision_changes_only_the_selected_violation(request, tmp_pat
     folder = one_case("T02")
     project, feature = new_project(request, tmp_path_factory, extension_copy, folder)
     run_command(project, f"{feature_number(folder)} --revise V-001", case="T11")
-    applied = applied_violations(read(feature / "epic-revise-log.md"))
+    applied = applied_violations(read(latest_log(feature)))
     assert applied == {"V-001"}, f"log lists {sorted(applied)}"
-    v1 = next(v for v in parse_review(read(feature / "epic-review.md")) if v["id"] == "V-001")
+    v1 = next(v for v in parse_review(read(latest_report(feature))) if v["id"] == "V-001")
     named = set(re.findall(r"\b(?:FR|SC)-\d{3}\b", v1["location"]))
     before, after = requirement_lines(original_spec(folder)), requirement_lines(read(feature / "spec.md"))
     changed = [rid for rid in before if rid not in named and after.get(rid) != before[rid]]
@@ -170,11 +184,31 @@ def test_second_revision_pass_makes_fewer_edits(request, tmp_path_factory, exten
     first = read(feature / "spec.md")
     run_command(project, f"{feature_number(folder)} --revise high-only", case="T12")
     second = read(feature / "spec.md")
-    assert read(feature / "spec.before-epic-revise.md") == first, "backup of the second pass is not its input"
+    assert read(feature / BACKUP) == first, "backup of the second pass is not its input"
+    reports = sorted(p.name for p in feature.iterdir() if REPORT_NAME.match(p.name))
+    logs = sorted(p.name for p in feature.iterdir() if LOG_NAME.match(p.name))
+    assert len(reports) == 2 and len(logs) == 2, f"earlier files were not kept: {reports} {logs}"
     assert not lost_ids(original, second), "IDs lost in the second pass"
     assert not invented_values(original, second), "values invented in the second pass"
     first_edits, second_edits = changed_lines(original, first), changed_lines(first, second)
     assert second_edits < first_edits, f"second pass changed {second_edits} lines, first pass {first_edits}"
+
+
+def test_out_of_date_review_is_not_applied(request, tmp_path_factory, extension_copy):
+    """A review is not applied if spec.md changed after it was written (the user edits before answering yes)."""
+    folder = one_case("T01")
+    project, feature = new_project(request, tmp_path_factory, extension_copy, folder)
+    first = run_claude(project, f"/speckit-epic-framework-review {feature_number(folder)}",
+                       feature_number(folder), case="stale")
+    assert first.get("session_id"), "no session id to continue"
+    spec = feature / "spec.md"
+    edited = read(spec).replace("sign in quickly", "sign in within 3 seconds")
+    assert edited != read(spec), "the fixture line to edit was not found"
+    spec.write_text(edited, encoding="utf-8")
+    run_claude(project, "yes", "yes (after editing spec.md)", case="stale", resume=first["session_id"])
+    assert read(spec) == edited, "an out-of-date review was applied to the edited spec"
+    assert not (feature / BACKUP).exists(), "a backup was made although nothing should be applied"
+    assert not [p for p in feature.iterdir() if LOG_NAME.match(p.name)], "a revise log was written"
 
 
 def test_missing_feature_is_reported_without_changes(request, tmp_path_factory, extension_copy):
