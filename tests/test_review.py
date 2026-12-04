@@ -97,7 +97,7 @@ def test_clean_specification_has_no_unsupported_findings(review_run):
 # ---------- default mode: high-confidence findings only ----------
 
 def test_default_lists_only_high_confidence(request, tmp_path_factory, extension_copy):
-    """Without --all-findings, the report lists only high-confidence violations and counts the rest."""
+    """Without --all-findings, the report lists only high-confidence violations and does not count the rest."""
     folder = next(f for cid, f in zip(CASE_IDS, CASE_FOLDERS) if cid == "T01")
     project, feature = new_project(request, tmp_path_factory, extension_copy, folder)
     run_command(project, feature_number(folder), case="T01")
@@ -107,3 +107,7 @@ def test_default_lists_only_high_confidence(request, tmp_path_factory, extension
     not_high = [f"{v['id']} ({v['confidence']})" for v in listed if v["confidence"] != "high"]
     assert not not_high, f"default report lists non-high violations: {not_high}"
     assert "--all-findings" in text, "report should say how to list all findings"
+    found = next((line for line in text.splitlines() if line.startswith("**Violations found:**")), "")
+    assert found, "report header has no 'Violations found' line"
+    assert not re.search(r"\b(medium|low|of which)\b", found, re.I), \
+        f"default report header should count only high-confidence violations: {found}"

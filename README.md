@@ -47,7 +47,7 @@ specify extension add --dev path/to/speckit-epic-1.0.0
 
 ## Command
 
-`/speckit-epic-framework-review` checks the current feature's artifacts against EPIC and writes a new, dated report, for example `epic-review-2026-12-02-01.md`. Earlier reports are kept. By default the report lists only the high-confidence violations and counts the rest; `--all-findings` lists them all. The report never proposes fixes. At the end it asks:
+`/speckit-epic-framework-review` checks the current feature's artifacts against EPIC and writes a new, dated report, for example `epic-review-2026-12-02-01.md`. Earlier reports are kept. By default the review looks only for high-confidence violations, which makes it faster; `--all-findings` runs a full review that also lists medium and low confidence ones. The report never proposes fixes. At the end it asks:
 
 > Want me to apply these fixes to spec.md? (yes / no / list of V-numbers / high-only)
 
@@ -59,7 +59,7 @@ Options:
 /speckit-epic-framework-review                        # current feature, then asks
 /speckit-epic-framework-review specs/002-contact-form # a specific feature
 /speckit-epic-framework-review 002                    # the same, by feature number
-/speckit-epic-framework-review --all-findings         # list medium and low findings too
+/speckit-epic-framework-review --all-findings         # full review: list medium and low findings too
 /speckit-epic-framework-review --score                # also include 0-3 scores per dimension
 /speckit-epic-framework-review --revise               # apply the listed fixes without asking
 /speckit-epic-framework-review --revise high-only     # apply only high-confidence fixes
@@ -109,7 +109,7 @@ All in the feature folder, for example `specs/001-user-login/`:
 
 | File | Produced by | Contents |
 |---|---|---|
-| `epic-review-<date>-<NN>.md` | every review (a new file each time) | Each listed violation with its EPIC practice ID, location, exact quote, reason and confidence, plus counts of all violations |
+| `epic-review-<date>-<NN>.md` | every review (a new file each time) | Each listed violation with its EPIC practice ID, location, exact quote, reason and confidence, plus the number of violations per category |
 | `spec.md` | after yes / `--revise` | The revised specification |
 | `spec.before-epic-revise.md` | after yes / `--revise` | Backup of the spec before the latest revision. Copy it back over `spec.md` to undo. |
 | `epic-revise-log-<date>-<NN>.md` | after yes / `--revise` | Which violations were fixed, which need a human decision, and which were skipped. It has the same date and number as the review it used. |

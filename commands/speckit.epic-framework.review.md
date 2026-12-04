@@ -19,7 +19,7 @@ The input is optional. It may contain:
   - a feature directory, for example `specs/002-contact-form`.
   - a feature number, for example `002`: the directory under `specs/` whose name starts with `002-`.
   - `--all`: every feature under `specs/` (see "Reviewing all features" below).
-- `--all-findings`: list every violation (high, medium and low confidence). Without it, the report lists only the high-confidence violations and gives the counts of the others. Do not confuse it with `--all`, which selects every feature.
+- `--all-findings`: do a full review and list every violation (high, medium and low confidence). Without it, the review looks only for high-confidence violations, so it is faster; medium and low ones are not searched for or counted. Do not confuse it with `--all`, which selects every feature.
 - `--score`: also include the 0–3 dimension scores. Without it, the report lists violations only.
 - `--revise`: after writing the report, apply the fixes without asking (the same as answering "yes"). It can be followed by `high-only` or a list of V-numbers (for example `--revise high-only` or `--revise V-001 V-004`) to limit which violations are applied. With `--all`, only `--revise` or `--revise high-only` is allowed, because V-numbers differ per feature.
 
@@ -71,7 +71,10 @@ Then:
    - **Location**: the file and the most specific anchor available (requirement ID such as `FR-015`, success criterion `SC-006`, user story `US2`, section heading, or line)
    - **Quote**: the exact text from the artifact. For something missing, write `(missing)` and name where it was expected.
    - **Why**: one or two sentences on how it violates the practice, and what an implementing agent would have to guess.
-4. Report only what is actually in the files. Quote verbatim. If you are unsure whether something is a violation, include it with `Confidence: low` rather than dropping it or overstating it. Review every dimension fully even when only high-confidence violations will be listed: the counts and the scores need the whole review.
+4. Report only what is actually in the files. Quote verbatim. Check every dimension in both modes, but how far to go depends on the mode:
+   - **Default (no `--all-findings`):** look only for high-confidence violations: clear breaks of a practice that would make an implementing agent guess, with a quote that shows it. Do not spend time on borderline cases, and do not record or count medium or low ones.
+   - **With `--all-findings`:** do the full review. If you are unsure whether something is a violation, include it with `Confidence: low` rather than dropping it or overstating it.
+   - **With `--score`:** the 0–3 scores need the full review, so review fully even without `--all-findings`. The report still lists only high-confidence violations unless `--all-findings` was given.
 5. Do not report a practice as violated when it does not apply to this feature (for example E2.5 when no sensitive data is handled). List those under "Not applicable".
 6. Absent files (for example no `plan.md` yet) are reported once under "Missing artifacts", not repeated as many separate violations.
 7. `[NEEDS CLARIFICATION: ...]` markers are how Spec Kit tracks open decisions, and `/speckit-clarify` is their resolution path. Do not report them as untracked open items (P2.5) or ask for a separate list of open questions. The open decision itself may still be reported where it applies (for example, a requirement with no value yet).
@@ -91,8 +94,8 @@ Use this structure:
 **Date:** <YYYY-MM-DD>
 **Artifacts reviewed:** <files>
 **Missing artifacts:** <files, or "none">
-**Violations found:** <n> (E <n> | P <n> | I <n> | C <n>), of which <n> high confidence
-**Listed:** high confidence only. Run again with `--all-findings` to list all <n>. | all violations
+**Violations found:** <n> (E <n> | P <n> | I <n> | C <n>)
+**Listed:** high confidence only. Run again with `--all-findings` for a full review that also lists medium and low confidence violations. | all violations, of which <n> high confidence
 
 ## Violations
 
@@ -104,7 +107,7 @@ Use this structure:
 - Why: <how it violates the practice>
 - Confidence: high | medium | low
 
-<Repeat for each listed violation, numbered V-001, V-002, ... in dimension order E1, E2, E3, P1, P2, I1, I2, I3, C1, C2. Without --all-findings, list only `Confidence: high` violations; the header still counts all of them. Omit a dimension heading if it has no listed violations.>
+<Repeat for each listed violation, numbered V-001, V-002, ... in dimension order E1, E2, E3, P1, P2, I1, I2, I3, C1, C2. Without --all-findings, list only `Confidence: high` violations, and the header counts only those. Omit a dimension heading if it has no listed violations.>
 
 ## Missing artifacts
 
@@ -136,8 +139,8 @@ Report rules:
 Tell the user:
 
 - The path to `REPORT`
-- The number of violations per category (E, P, I, C), and how many are high confidence
-- Without `--all-findings`: that only the high-confidence violations are listed, how many medium and low ones were left out, and that `--all-findings` lists them
+- The number of listed violations per category (E, P, I, C). With `--all-findings`, also how many are high confidence.
+- Without `--all-findings`: that this review looked only for high-confidence violations, and that `--all-findings` runs a full review that also lists medium and low ones. Do not give a number of medium or low violations.
 - The three listed violations most likely to make an implementing agent guess, by V-number
 
 When naming a dimension or practice in this message, use the exact ID and name from the report (for example `E1 Unambiguous`, `P2.5 Specification Completeness Management`). Do not rename or regroup them.
@@ -245,5 +248,5 @@ Use this section only when the user gave `--all`.
    |---|---|---|---|---|---|
    | 001-user-login | 26 (13 / 7 / 5 / 1) | 6 | 5 | 10 | 21 |
 
-   Leave the Applied, Needs a decision and Skipped columns out when `--revise` was not given. Then list the path to each new review (and each new revise log if fixes were applied).
+   Without `--all-findings`, the Violations column counts only high-confidence violations, so leave the High confidence column out. Leave the Applied, Needs a decision and Skipped columns out when `--revise` was not given. Then list the path to each new review (and each new revise log if fixes were applied).
 6. **Next steps.** Without `--revise`: suggest fixing one feature at a time, for example `/speckit-epic-framework-review 002 --revise`. With `--revise`: say how to undo per feature (copy that feature's `spec.before-epic-revise.md` back over its `spec.md`), and suggest answering the `[NEEDS CLARIFICATION]` markers with `/speckit-clarify`, one feature at a time.

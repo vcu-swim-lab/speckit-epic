@@ -8,9 +8,9 @@ import re
 
 import pytest
 
-from conftest import (CASE_FOLDERS, CASE_IDS, FIXTURES, LOG_NAME, REPORT_NAME, file_hashes, feature_number,
-                      latest_log, latest_report, load_expected, new_project, parse_review, run_claude,
-                      run_command, stamp)
+from conftest import (CASE_FOLDERS, CASE_IDS, FIXTURES, LOG_NAME, REPORT_NAME, as_list, file_hashes,
+                      feature_number, latest_log, latest_report, load_expected, matches_finding, new_project,
+                      parse_review, run_claude, run_command, stamp)
 
 pytestmark = pytest.mark.agent
 
@@ -62,6 +62,32 @@ def requirement_lines(text):
     return {rid: line.strip() for rid, line in REQUIREMENT_LINE.findall(text)}
 
 
+MARKER = "[NEEDS CLARIFICATION"
+
+
+def text_at(spec, place):
+    """The spec text at a requirement ID or heading: each line naming it (FR-004 also matches FR-004a),
+    plus the lines after it up to the next heading or requirement."""
+    lines, parts = spec.splitlines(), []
+    pattern = re.compile(rf"\b{re.escape(place)}[a-z]?\b", re.I)
+    for i, line in enumerate(lines):
+        if pattern.search(line):
+            part = [line]
+            for nxt in lines[i + 1:]:
+                if nxt.startswith("#") or REQUIREMENT_LINE.match(nxt):
+                    break
+                part.append(nxt)
+            parts.append("\n".join(part))
+    return "\n".join(parts)
+
+
+def has_marker(violation, finding, spec):
+    """The problem was turned into a [NEEDS CLARIFICATION] marker: in the quote, or at the requirement."""
+    if MARKER in violation["quote"]:
+        return True
+    return any(MARKER in text_at(spec, place) for place in as_list(finding["requirement_id"]))
+
+
 def changed_lines(a, b):
     return sum(1 for line in difflib.ndiff(a.splitlines(), b.splitlines()) if line[:2] in ("+ ", "- "))
 
@@ -78,7 +104,9 @@ def revise_run(request, tmp_path_factory, extension_copy):
         project, feature = new_project(request, tmp_path_factory, extension_copy, folder)
         before = file_hashes(feature)
         run_command(project, f"{feature_number(folder)} --revise high-only", case=request.node.callspec.id)
-        _runs[folder] = {"feature": feature, "before": before, "after": file_hashes(feature)}
+        # Keep the report and log of this run: the re-review test adds a newer report later.
+        _runs[folder] = {"project": project, "feature": feature, "before": before, "after": file_hashes(feature),
+                         "report": latest_report(feature), "log": latest_log(feature)}
     return folder, _runs[folder]
 
 
@@ -91,7 +119,7 @@ def test_backup_and_log_are_created(revise_run):
     """T10: a revision log exists; if spec.md changed, the backup equals the original pre-revision spec."""
     folder, run = revise_run
     backup = run["feature"] / BACKUP
-    log = latest_log(run["feature"])
+    log = run["log"]
     assert log.stat().st_size > 0, "the revision log is empty"
     if run["after"]["spec.md"] == run["before"]["spec.md"]:
         return  # nothing was applied, so there is nothing to back up
@@ -114,7 +142,7 @@ def test_only_spec_md_changes(revise_run):
 def test_log_matches_its_report(revise_run):
     """The dated log has the same date and number as the dated report it used, and names it."""
     _, run = revise_run
-    report, log = latest_report(run["feature"]), latest_log(run["feature"])
+    report, log = run["report"], run["log"]
     assert stamp(log) == stamp(report), f"{log.name} does not match {report.name}"
     assert report.name in read(log), f"{log.name} does not name {report.name}"
 
@@ -149,10 +177,41 @@ def test_unresolved_decisions_are_marked(revise_run):
 def test_high_only_applies_only_high_confidence(revise_run):
     """`--revise high-only` addresses only violations marked Confidence: high."""
     _, run = revise_run
-    violations = parse_review(read(latest_report(run["feature"])))
+    violations = parse_review(read(run["report"]))
     high = {v["id"] for v in violations if v["confidence"] == "high"}
-    applied = applied_violations(read(latest_log(run["feature"])))
+    applied = applied_violations(read(run["log"]))
     assert applied <= high, f"applied but not high confidence: {sorted(applied - high)}"
+
+
+def planted_in_spec(folder):
+    """Planted problems the revise step can fix: those not located in plan.md or tasks.md."""
+    return [f for f in load_expected(folder)["expected_findings"]
+            if not any(r in ("plan.md", "tasks.md") for r in as_list(f["requirement_id"]))]
+
+
+_SPEC_CASES = [(cid, f) for cid, f in zip(CASE_IDS, CASE_FOLDERS) if planted_in_spec(f)]
+
+
+@pytest.mark.parametrize("revise_run", [f for _, f in _SPEC_CASES], ids=[c for c, _ in _SPEC_CASES],
+                         indirect=True)
+def test_planted_problems_are_gone_after_revise(revise_run):
+    """Re-review: after `--revise high-only`, a new review of the revised spec no longer reports the planted
+    problems as high confidence. A problem turned into a [NEEDS CLARIFICATION] marker counts as handled.
+    Clean specs and problems located in plan.md or tasks.md are left out: the revise step only edits spec.md."""
+    folder, run = revise_run
+    planted = planted_in_spec(folder)
+    if "rereview" not in run:
+        run_command(run["project"], feature_number(folder), case="re-review")
+        assert latest_report(run["feature"]) != run["report"], "the re-review wrote no new report"
+        run["rereview"] = latest_report(run["feature"])
+    spec = read(run["feature"] / "spec.md")
+    high = [v for v in parse_review(read(run["rereview"])) if v["confidence"] == "high"]
+    still_open = []
+    for finding in planted:
+        for v in (v for v in high if matches_finding(v, finding)):
+            if not has_marker(v, finding, spec):
+                still_open.append(f"{v['id']} {v['location']} ({finding['expected_issue']})")
+    assert not still_open, f"planted problems still reported as high confidence: {still_open}"
 
 
 # ---------- single-case checks ----------

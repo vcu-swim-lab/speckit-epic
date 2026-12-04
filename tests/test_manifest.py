@@ -65,6 +65,7 @@ def test_command_file_has_frontmatter_description(review_command):
         "high-only",
         "--all",
         "--all-findings",
+        "look only for high-confidence violations",
         "epic-review-<YYYY-MM-DD>-<NN>.md",
         "epic-revise-log-<stamp>.md",
         "Never overwrite or delete an earlier review",
