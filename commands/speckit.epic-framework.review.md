@@ -46,7 +46,7 @@ Set `FEATURE_DIR` to that directory.
 
 ## Step 2: Collect the artifact set
 
-Read every file that exists among:
+Find every file that exists among the following (when Step 3 uses a sub-agent, only list them; the sub-agent reads them):
 
 - `FEATURE_DIR/spec.md` (required: stop if missing)
 - `FEATURE_DIR/plan.md`, `tasks.md`, `research.md`, `data-model.md`, `quickstart.md`
@@ -59,7 +59,11 @@ Record which files were read and which are absent. An unfilled template (for exa
 
 The review must be a **fresh check**, not influenced by whoever wrote the artifacts.
 
-- If your agent can start an independent sub-agent, delegate Steps 3 and 4 to it. Give it only: the list of artifact paths, the two reference file paths, and the rules in this command. Do **not** pass it the conversation history.
+- If your agent can start an independent sub-agent, delegate Steps 3, 4 and 5's message to it, and keep the hand-off short. Do not restate the rules of this command and do not read the artifacts yourself first. Send only this, filled in:
+
+  > Follow Steps 3, 4 and 5 (only the message to the user, not the question) of `.specify/extensions/epic-framework/commands/speckit.epic-framework.review.md`. Read that file first. FEATURE_DIR: <path>. Options: <the options the user gave, or "none">. Artifacts: <paths of the files found in Step 2>. Missing: <absent files>. Return the Step 5 message as your final answer.
+
+  Do **not** pass it the conversation history. When it returns, show its message to the user as it is: do not re-read or change the report, and do not write your own summary. Then continue with the rest of Step 5 (the question or `--revise`).
 - If it cannot, base the review **only** on the file contents. Ignore anything said earlier in this conversation about why the artifacts were written the way they were.
 
 Then:
