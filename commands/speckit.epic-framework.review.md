@@ -73,7 +73,7 @@ Then:
 3. For each violation, record:
    - **Practice**: the practice ID and name (for example `E1.2 Quantified / Measurable Requirements`)
    - **Location**: the file and the most specific anchor available (requirement ID such as `FR-015`, success criterion `SC-006`, user story `US2`, section heading, or line)
-   - **Quote**: the exact text from the artifact. For something missing, write `(missing)` and name where it was expected.
+   - **Quote**: the exact text from the artifact: one continuous piece, copied character for character. Do not add or remove punctuation, change capitalization, or shorten it with "..."; to keep it short, quote a shorter continuous part. You may leave out markdown marks such as `**` and backticks. For something missing, write `(missing)` and name where it was expected.
    - **Why**: one or two sentences on how it violates the practice, and what an implementing agent would have to guess.
 4. Report only what is actually in the files. Quote verbatim. Check every dimension in both modes, but how far to go depends on the mode:
    - **Default (no `--all-findings`):** look only for high-confidence violations: clear breaks of a practice that would make an implementing agent guess, with a quote that shows it. Do not spend time on borderline cases, and do not record or count medium or low ones.
@@ -111,7 +111,7 @@ Use this structure:
 - Why: <how it violates the practice>
 - Confidence: high | medium | low
 
-<Repeat for each listed violation, numbered V-001, V-002, ... in dimension order E1, E2, E3, P1, P2, I1, I2, I3, C1, C2. Without --all-findings, list only `Confidence: high` violations, and the header counts only those. Omit a dimension heading if it has no listed violations.>
+<Repeat for each listed violation, numbered V-001, V-002, ... in dimension order E1, E2, E3, P1, P2, I1, I2, I3, C1, C2. Without --all-findings, list only `Confidence: high` violations, and the header counts only those. Put each violation under the heading of its own dimension, given by its practice ID (for example P2.2 goes under `### P2 Complete`, not under P1). Omit a dimension heading if it has no listed violations.>
 
 ## Missing artifacts
 
@@ -127,7 +127,7 @@ Use this structure:
 - EPIC findings are judgments by an AI reviewer and are not calibrated against human raters. Check the quotes.
 ```
 
-If `--score` was given, add a `## Scores` table after the header with each dimension's 0–3 score from the EPIC rubric and the total out of 30.
+If `--score` was given, add a `## Scores` table after the header with each dimension's 0–3 score from the EPIC rubric and the total out of 30. The total is the sum of the ten scores: add them up, then add them up again to check, before writing it.
 
 Report rules:
 
@@ -170,7 +170,7 @@ Apply the selection from Step 5: specific V-numbers, `high-only` (only violation
 
 ### 6.2 Check that the review is still current
 
-Fixes must come from a review of the spec as it is **now**. Before changing anything, re-read `FEATURE_DIR/spec.md` and check that it has not changed since `REPORT` was written: every selected violation located in `spec.md` must still have its quote in `spec.md` exactly as written in `REPORT` (except quotes marked `(missing)`).
+Fixes must come from a review of the spec as it is **now**. Before changing anything, re-read `FEATURE_DIR/spec.md` and check that it has not changed since `REPORT` was written: every selected violation located in `spec.md` must still have its quote in `spec.md` exactly as written in `REPORT` (except quotes marked `(missing)`; ignore markdown marks such as `**` and backticks when comparing).
 
 If any quote is no longer there, the spec changed after the review (for example, the user edited it before answering "yes"). Do **not** apply anything. Tell the user that `REPORT` is out of date and that they should run this command again to review the current spec. Stop.
 
@@ -187,14 +187,24 @@ For each selected violation, make the **smallest change** to `spec.md` that reso
 - **Keep existing IDs.** Never renumber. When splitting a compound requirement, use sub-letters (`FR-004` becomes `FR-004a`, `FR-004b`, ...). New entries get the next unused number.
 - **Keep the Spec Kit template.** Do not remove or reorder mandatory sections.
 - **Keep behavior, not mechanism.** When moving implementation detail out of the spec (C1), restate the requirement as an observable property, and add a `[NEEDS CLARIFICATION]` or a note that the mechanism belongs in the plan. Do not create `plan.md`.
-- **Do not add new scope.** Only resolve the selected violations.
+- **Keep the meaning.** Change how a statement is written, never what it requires. Do not delete or weaken a condition, qualifier, limit, or exception, even a vague one (for example "under normal load" or "except for format errors"): keep its words and add a marker next to them asking what it means; do not replace the words with the marker. Do not delete statements, except when you split one into sub-lettered parts or move implementation detail out under the rule above.
+- **Do not settle conflicts.** If two statements in the artifacts conflict, never pick one or reword either to make them agree. Keep both as they are and add a marker that names both, for example `[NEEDS CLARIFICATION: conflicts with FR-007 (30-day retention); which applies?]`.
+- **Do not add new scope.** Only resolve the selected violations. Do not add behavior, messages, options, or outcomes that the artifacts do not already state.
+- **Check before saving.** For each change, ask: would someone building or testing from the new text do anything that the old text did not ask for, or skip anything it did ask for? If yes, undo that change and insert a `[NEEDS CLARIFICATION]` marker instead.
 - **Do not repeat markers.** Do not add an "Open Questions" list or table that copies `[NEEDS CLARIFICATION]` markers already in the spec.
 - **Missing content** (for example missing failure behavior): add the requirement or scenario if its behavior is clear from the spec; otherwise add a `[NEEDS CLARIFICATION]` stating the open question.
 
 ### 6.5 Show what changed
 
 1. Show a diff between `spec.before-epic-revise.md` and the new `spec.md`. If `git` is available, `git diff --no-index -- <before> <after>` works even outside a repository. Otherwise show the changed passages as before/after pairs.
-2. Write a change log to a new file, `FEATURE_DIR/epic-revise-log-<stamp>.md`, using the same stamp as `REPORT` (for example `epic-revise-log-2026-12-02-01.md` for `epic-review-2026-12-02-01.md`). Never overwrite an earlier log. Copy each violation's practice and a short description of the problem into the log, so the log stays readable even when later reviews number their findings differently:
+2. Write a change log to a new file, `FEATURE_DIR/epic-revise-log-<stamp>.md`, using the same stamp as `REPORT` (for example `epic-revise-log-2026-12-02-01.md` for `epic-review-2026-12-02-01.md`). Never overwrite an earlier log. Copy each violation's practice and a short description of the problem into the log, so the log stays readable even when later reviews number their findings differently.
+
+   Put each selected violation in **exactly one** table:
+   - **Applied**: `spec.md` was changed and the violation is resolved with no open question.
+   - **Needs a decision**: the change adds a `[NEEDS CLARIFICATION]` marker, even if it also split or reworded the text. Describe both in the Question column.
+   - **Skipped**: nothing was changed, with the reason.
+
+   The log must account for **every** difference between the backup and the new `spec.md`, including deleted lines. After writing it, compare the diff from step 1 with the log, and add any change that is missing. Use this structure:
 
 ```markdown
 # EPIC revise log: <feature name>

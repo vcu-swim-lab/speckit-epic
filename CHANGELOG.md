@@ -4,6 +4,17 @@ All notable changes to this extension are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-09
+
+### Fixed
+- The revise step no longer makes decisions for you. It keeps vague words and puts a
+  `[NEEDS CLARIFICATION]` marker next to them, marks conflicting requirements instead of
+  picking one side, and does not add new behavior or scope.
+- The revise log lists every change, including deleted lines, and puts each item in
+  exactly one table (Applied, Needs a decision, or Skipped).
+- Review quotes are copied exactly from the spec, each finding appears under the right
+  dimension heading, and the `--score` total is checked before it is reported.
+
 ## [1.1.0] - 2026-12-04
 
 ### Changed
@@ -59,5 +70,6 @@ First stable release. Same features as 0.5.0.
   and a revise step that rewrites `spec.md` with a backup and a log. The revise never invents
   values; it adds `[NEEDS CLARIFICATION]` markers instead.
 
+[1.1.1]: https://github.com/vcu-swim-lab/speckit-epic/releases/tag/v1.1.1
 [1.1.0]: https://github.com/vcu-swim-lab/speckit-epic/releases/tag/v1.1.0
 [1.0.0]: https://github.com/vcu-swim-lab/speckit-epic/releases/tag/v1.0.0
